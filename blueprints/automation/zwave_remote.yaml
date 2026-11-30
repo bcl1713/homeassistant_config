@@ -170,7 +170,7 @@ trigger:
 
 variables:
   scene_number: >
-    {{ trigger.event.data.label | regex_replace('Scene ','') }}
+    {{ trigger.event.data.property_key }}
   press_type: >
     {{ trigger.event.data.value }}
   debug_msg: >
