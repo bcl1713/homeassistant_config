@@ -63,47 +63,70 @@ automation:
           - service: input_boolean.turn_on
             target:
               entity_id: input_boolean.auto_off_lights_back
+      # Boost only the front yard; keep the normal turn-on behavior for other lights.
       - if:
           - condition: or
             conditions:
               - condition: state
-                entity_id: select.front_door_doorbell_security_light
-                state: "Off"
-              - condition: state
-                entity_id: light.front_door_doorbell_ring_light
-                state: "off"
+                entity_id: input_boolean.auto_off_lights_front
+                state: "on"
+              - condition: template
+                value_template: >-
+                  {% set dusk = as_timestamp(state_attr('automation.light_front_yard_at_dusk', 'last_triggered'), 0) %}
+                  {% set off = as_timestamp(state_attr('automation.record_front_yard_lights_off', 'last_triggered'), 0) %}
+                  {% set good_night = as_timestamp(state_attr('script.good_night', 'last_triggered'), 0) %}
+                  {{ dusk > [off, good_night, 0] | max }}
         then:
-          - service: input_boolean.turn_on
+          - service: light.turn_on
             target:
-              entity_id: input_boolean.auto_off_lights_doorbell
-
-      # Turn on all lights
+              entity_id: light.front_yard
+            data:
+              brightness_pct: 100
+        else:
+          # Already on outside the dusk period: leave its manual brightness alone.
+          - service: light.turn_on
+            target:
+              entity_id: light.front_yard
       - service: light.turn_on
         target:
-          entity_id:
-            - light.front_yard
-            - light.back_yard
-      - service: select.select_option
-        data:
-          option: "On"
-        target:
-          entity_id: select.front_door_doorbell_security_light
-      - service: light.turn_on
-        target:
-          entity_id: light.front_door_doorbell_ring_light
-
+          entity_id: light.back_yard
       # Wait 10 minutes minimum (timer resets if motion detected again via mode: restart)
       - delay: "00:10:00"
 
-      # Turn off each light group if it was originally off
+      # Restore dusk lighting only if the front light is still on and dusk owns it.
+      # The existing restart-mode delay above is the only boost timer.
+      - if:
+          - condition: template
+            value_template: >-
+              {% set dusk = as_timestamp(state_attr('automation.light_front_yard_at_dusk', 'last_triggered'), 0) %}
+              {% set off = as_timestamp(state_attr('automation.record_front_yard_lights_off', 'last_triggered'), 0) %}
+              {% set good_night = as_timestamp(state_attr('script.good_night', 'last_triggered'), 0) %}
+              {{ dusk > [off, good_night, 0] | max }}
+          - condition: state
+            entity_id: light.front_yard
+            state: "on"
+          - condition: template
+            value_template: "{{ state_attr('light.front_yard', 'brightness') == 255 }}"
+        then:
+          - service: light.turn_on
+            target:
+              entity_id: light.front_yard
+            data:
+              brightness_pct: 10
+        else:
+          - if:
+              - condition: state
+                entity_id: input_boolean.auto_off_lights_front
+                state: "on"
+            then:
+              - service: light.turn_off
+                target:
+                  entity_id: light.front_yard
       - if:
           - condition: state
             entity_id: input_boolean.auto_off_lights_front
             state: "on"
         then:
-          - service: light.turn_off
-            target:
-              entity_id: light.front_yard
           - service: input_boolean.turn_off
             target:
               entity_id: input_boolean.auto_off_lights_front
@@ -120,22 +143,6 @@ automation:
             target:
               entity_id: input_boolean.auto_off_lights_back
 
-      - if:
-          - condition: state
-            entity_id: input_boolean.auto_off_lights_doorbell
-            state: "on"
-        then:
-          - service: select.select_option
-            data:
-              option: "Off"
-            target:
-              entity_id: select.front_door_doorbell_security_light
-          - service: light.turn_off
-            target:
-              entity_id: light.front_door_doorbell_ring_light
-          - service: input_boolean.turn_off
-            target:
-              entity_id: input_boolean.auto_off_lights_doorbell
     mode: restart
 
   - alias: "light_front_yard_at_dusk"
@@ -149,4 +156,22 @@ automation:
       - service: light.turn_on
         target:
           entity_id: light.front_yard
+        data:
+          # Don't dim an already-active detection boost at the dusk boundary.
+          brightness_pct: >-
+            {{ 100 if (state_attr('automation.security_lighting_person_detection', 'current') | int(0)) > 0
+                and is_state('light.front_yard', 'on')
+                and state_attr('light.front_yard', 'brightness') == 255 else 10 }}
+    mode: single
+
+  # Use HA's last_triggered timestamp to remember an actual off without another
+  # helper/reload domain or another boost timer. Attribute changes don't trigger it.
+  - alias: "record_front_yard_lights_off"
+    id: "record_front_yard_lights_off"
+    trigger:
+      - platform: state
+        entity_id: light.front_yard
+        to: "off"
+    action:
+      - stop: "Record the front yard off time; do not operate any device"
     mode: single

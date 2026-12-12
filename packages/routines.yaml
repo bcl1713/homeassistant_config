@@ -68,7 +68,6 @@ script:
             binary_sensor.kitchen_kitchen_porch_window: "Kitchen Porch Window"
             binary_sensor.kitchen_kitchen_sink_window: "Kitchen Sink Window"
             binary_sensor.living_room_living_room_window: "Living Room Window"
-            binary_sensor.master_bedroom_brian_s_window: "Brian's Window"
             binary_sensor.master_bedroom_hester_s_window: "Hester's Window"
             binary_sensor.porter_s_room_porter_s_window: "Porter's Window"
             binary_sensor.towner_s_room_towner_s_window: "Towner's Window"
@@ -336,7 +335,7 @@ script:
             data:
               title: "Good Night Routine"
               message: >
-                Windows still open: {{ open_window_names }}. Close them if appropriate, then
+                Monitored windows still open: {{ open_window_names }}. Close them if appropriate, then
                 choose Continue to arm Night anyway.
               data:
                 tag: "{{ window_notification_tag }}"

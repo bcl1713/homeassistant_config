@@ -11,14 +11,13 @@ template:
       - name: "Protected Contact Inventory"
         unique_id: protected_contact_inventory
         icon: mdi:shield-home-outline
-        state: "11"
+        state: "10"
         attributes:
           contacts: >
             {{ [
               {'entity_id': 'binary_sensor.kitchen_kitchen_porch_window', 'name': 'Kitchen Porch Window', 'category': 'window'},
               {'entity_id': 'binary_sensor.kitchen_kitchen_sink_window', 'name': 'Kitchen Sink Window', 'category': 'window'},
               {'entity_id': 'binary_sensor.living_room_living_room_window', 'name': 'Living Room Window', 'category': 'window'},
-              {'entity_id': 'binary_sensor.master_bedroom_brian_s_window', 'name': "Brian's Window", 'category': 'window'},
               {'entity_id': 'binary_sensor.master_bedroom_hester_s_window', 'name': "Hester's Window", 'category': 'window'},
               {'entity_id': 'binary_sensor.porter_s_room_porter_s_window', 'name': "Porter's Window", 'category': 'window'},
               {'entity_id': 'binary_sensor.towner_s_room_towner_s_window', 'name': "Towner's Window", 'category': 'window'},
@@ -28,7 +27,7 @@ template:
               {'entity_id': 'binary_sensor.garage_garage_interior_door', 'name': 'Garage Interior Door', 'category': 'security_boundary_door'}
             ] }}
           categories: "{{ ['window', 'security_boundary_door'] }}"
-          window_count: 8
+          window_count: 7
           security_boundary_door_count: 3
 
       - name: "Protected Contact Summary"

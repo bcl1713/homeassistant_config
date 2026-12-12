@@ -28,6 +28,7 @@ jobs:
           # secret. These values are deliberately non-functional and exist
           # only so the configuration checker can load the repository.
           cat > secrets.yaml <<'EOF'
+          fleet_deadman_webhook_id: ci-placeholder-not-a-live-webhook
           mealie_today_url: "https://example.invalid/mealie/today"
           mealie_range_url: "https://example.invalid/mealie/range?start={{ mealie_range_start }}&end={{ mealie_range_end }}"
           mealie_recipe_url: "https://example.invalid/mealie/recipes/{{ mealie_recipe_id }}"

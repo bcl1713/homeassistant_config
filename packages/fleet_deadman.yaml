@@ -1,0 +1,111 @@
+timer:
+  fleet_deadman_silence:
+    duration: '00:03:00'
+    restore: true
+input_boolean:
+  fleet_deadman_armed:
+    name: Fleet deadman armed
+    initial: false
+input_text:
+  fleet_deadman_checkpoint:
+    name: Fleet deadman checkpoint
+    max: 255
+script:
+  fleet_deadman_transition:
+    mode: queued
+    max: 8
+    trace:
+      stored_traces: 0
+    sequence:
+      - variables:
+          cp: "{{ states('input_text.fleet_deadman_checkpoint') | from_json({}) }}"
+          now_ms: "{{ (as_timestamp(now()) * 1000) | int }}"
+          armed: "{{ is_state('input_boolean.fleet_deadman_armed','on') }}"
+      - choose:
+          - conditions: "{{ event_kind == 'startup' }}"
+            sequence:
+              - action: input_boolean.turn_off
+                target: {entity_id: input_boolean.fleet_deadman_armed}
+              - if: "{{ cp.get('d',0) > now_ms }}"
+                then:
+                  - action: timer.start
+                    target: {entity_id: timer.fleet_deadman_silence}
+                    data:
+                      duration: "{{ ((cp.d - now_ms) / 1000) | round(0,'ceil') | int }}"
+          - conditions: >-
+              {{ event_kind == 'beat' and sample is integer and sample > cp.get('b',0)
+                 and -15000 <= now_ms - sample <= 30000 }}
+            sequence:
+              - action: timer.start
+                target: {entity_id: timer.fleet_deadman_silence}
+              - variables:
+                  nxt: "{{ dict(cp, b=sample, d=((as_timestamp(state_attr('timer.fleet_deadman_silence','finishes_at'),0) * 1000) | round | int)) }}"
+              - action: input_text.set_value
+                target: {entity_id: input_text.fleet_deadman_checkpoint}
+                data: {value: '{{ nxt | to_json }}'}
+              - if: "{{ armed and nxt.get('i',0) and nxt.get('o') == 'submitted' and not nxt.get('r') }}"
+                then:
+                  - action: input_text.set_value
+                    target: {entity_id: input_text.fleet_deadman_checkpoint}
+                    data: {value: "{{ dict(nxt, r='pending') | to_json }}"}
+                  - action: homeassistant.save_persistent_states
+                  - action: notify.mobile_app_brian_phone
+                    data: {message: 'Forge watchdog: heartbeat restored.'}
+                  - action: input_text.set_value
+                    target: {entity_id: input_text.fleet_deadman_checkpoint}
+                    data: {value: "{{ dict(nxt, r='submitted', rt=(as_timestamp(now()) | int)) | to_json }}"}
+                  - action: homeassistant.save_persistent_states
+          - conditions: >-
+              {{ event_kind == 'finish' and armed and cp.get('d',0) > 0
+                 and ((finished * 1000) | round | int) == cp.d and now_ms >= cp.d
+                 and (not cp.get('i') or (cp.get('o') == 'submitted' and cp.get('r') == 'submitted'
+                   and cp.get('ot',0) > 0 and cp.get('rt',0) >= cp.get('ot',0) and cp.d > cp.i))
+                 and is_state('timer.fleet_deadman_silence','idle') }}
+            sequence:
+              - action: input_text.set_value
+                target: {entity_id: input_text.fleet_deadman_checkpoint}
+                data: {value: "{{ dict(b=cp.b, d=cp.d, i=cp.d, o='pending') | to_json }}"}
+              - action: homeassistant.save_persistent_states
+              - action: notify.mobile_app_brian_phone
+                data: {message: 'Forge watchdog: no heartbeat for 180 seconds.'}
+              - action: input_text.set_value
+                target: {entity_id: input_text.fleet_deadman_checkpoint}
+                data: {value: "{{ dict(b=cp.b, d=cp.d, i=cp.d, o='submitted', ot=(as_timestamp(now()) | int)) | to_json }}"}
+              - action: homeassistant.save_persistent_states
+automation:
+  - id: fleet_deadman_heartbeat
+    alias: Fleet deadman heartbeat
+    initial_state: true
+    trace: {stored_traces: 0}
+    mode: queued
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret fleet_deadman_webhook_id
+        local_only: true
+        allowed_methods: [POST]
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.json is defined and trigger.json is mapping and trigger.json.v | default(0) == 1 and trigger.json.sample_unix_ms is defined }}"
+    actions:
+      - action: script.fleet_deadman_transition
+        data:
+          event_kind: beat
+          sample: '{{ trigger.json.sample_unix_ms }}'
+  - id: fleet_deadman_expiration
+    alias: Fleet deadman expiration
+    initial_state: true
+    trace: {stored_traces: 0}
+    mode: queued
+    triggers:
+      - trigger: event
+        id: finish
+        event_type: timer.finished
+        event_data: {entity_id: timer.fleet_deadman_silence}
+      - trigger: homeassistant
+        id: startup
+        event: start
+    actions:
+      - action: script.fleet_deadman_transition
+        data:
+          event_kind: '{{ trigger.id }}'
+          finished: "{{ as_timestamp(trigger.event.data.finished_at,0) if trigger.id == 'finish' else 0 }}"

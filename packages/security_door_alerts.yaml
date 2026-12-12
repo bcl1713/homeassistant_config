@@ -37,9 +37,6 @@ automation:
         binary_sensor.living_room_living_room_window:
           name: "Living Room Window"
           tag_suffix: "living-room-window"
-        binary_sensor.master_bedroom_brian_s_window:
-          name: "Brian's Window"
-          tag_suffix: "brian-window"
         binary_sensor.master_bedroom_hester_s_window:
           name: "Hester's Window"
           tag_suffix: "hester-window"
@@ -67,7 +64,6 @@ automation:
           - binary_sensor.kitchen_kitchen_porch_window
           - binary_sensor.kitchen_kitchen_sink_window
           - binary_sensor.living_room_living_room_window
-          - binary_sensor.master_bedroom_brian_s_window
           - binary_sensor.master_bedroom_hester_s_window
           - binary_sensor.porter_s_room_porter_s_window
           - binary_sensor.towner_s_room_towner_s_window
@@ -124,7 +120,6 @@ automation:
           - binary_sensor.kitchen_kitchen_porch_window
           - binary_sensor.kitchen_kitchen_sink_window
           - binary_sensor.living_room_living_room_window
-          - binary_sensor.master_bedroom_brian_s_window
           - binary_sensor.master_bedroom_hester_s_window
           - binary_sensor.porter_s_room_porter_s_window
           - binary_sensor.towner_s_room_towner_s_window
