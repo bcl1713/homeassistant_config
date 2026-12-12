@@ -14,7 +14,10 @@ automation:
           {% set camera = after.get('camera', 'unknown') %}
           {% if camera in ['living_room'] %}
             {{ is_state('input_boolean.notification_camera_indoor', 'on') }}
-          {% elif camera in ['front_drive', 'back_door', 'front_doorbell'] %}
+          {% elif camera == 'front_doorbell' %}
+            {{ is_state('input_boolean.notification_camera_outdoor', 'on')
+               and 'doorbell_front_yard' in ((after.get('data') or {}).get('zones') or []) }}
+          {% elif camera in ['front_drive', 'back_door'] %}
             {{ is_state('input_boolean.notification_camera_outdoor', 'on') }}
           {% else %}
             {{ false }}
@@ -55,7 +58,7 @@ automation:
     description: "Notify on doorbell press"
     trigger:
       - platform: state
-        entity_id: binary_sensor.front_door_doorbell_button_pressed
+        entity_id: binary_sensor.front_yard_doorbell_visitor
         to: "on"
     action:
       # Step 1: Take a snapshot from the doorbell camera
